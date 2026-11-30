@@ -45,7 +45,6 @@ flowchart LR
 ### CI/CD の流れ（自動テスト・デプロイ）
 ~~~mermaid
 flowchart LR
-    flowchart LR
     Dev["👨‍💻 開発者<br/>(git push main)"] --> Repo["GitHub リポジトリ<br/>(main ブランチ)"]
     Repo -->|CI: 自動テスト| GHA["GitHub Actions<br/>(ci.yml)"]
     Repo -->|CD: 自動デプロイ| StCloud["Streamlit Cloud<br/>(本番アプリ更新)"]
@@ -53,11 +52,13 @@ flowchart LR
     GHA --> TFCheck["Terraform Validate & tfsec<br/>(IaC検証・脆弱性検査)"]
 
     classDef git fill:#24292F,stroke:#fff,stroke-width:2px,color:#fff
+    classDef repo fill:#57606A,stroke:#fff,stroke-width:2px,color:#fff
     classDef gha fill:#2088FF,stroke:#232F3E,stroke-width:2px,color:#fff
     classDef app fill:#FF4B4B,stroke:#232F3E,stroke-width:2px,color:#fff
     classDef check fill:#3F8624,stroke:#232F3E,stroke-width:2px,color:#fff
 
     class Dev git
+    class Repo repo
     class GHA gha
     class StCloud app
     class Pytest,TFCheck check
