@@ -14,14 +14,13 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
     safe_sql = validate_and_sanitize_sql(raw_sql)
     records = execute_query(safe_sql)
 
-    # 日次バッチETLの仕様上、今日の日付（当日確定前）で検索して0件だった場合は
-    # 自動的にデータレイク内の最新確定日（MAX(date)）へフォールバック検索する
+    # 今日の日付（当日確定前）で検索して0件だった場合は、最新確定日の全都市データへフォールバック
     today_str = get_jst_today()
     if not records and "weather_daily" in safe_sql and today_str in safe_sql:
         fallback_sql = (
             "SELECT date, city, weather_desc, temp_max, temp_min, precipitation_sum, humidity_mean "
             "FROM weather_pipeline_db.weather_daily "
-            "WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily WHERE weather_desc IS NOT NULL AND weather_desc <> '') "
+            "WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily) "
             "LIMIT 100"
         )
         safe_sql = validate_and_sanitize_sql(fallback_sql)
