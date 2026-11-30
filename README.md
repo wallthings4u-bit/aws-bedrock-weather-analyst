@@ -16,6 +16,25 @@
 5. **回答生成**: 検索結果を Amazon Bedrock が日本語に要約して返却。
 
 ## 🏗️ アーキテクチャ概要
+~~~mermaid
+flowchart LR
+    User["👤 ユーザー<br/>(自然言語で質問)"] -->|HTTPS| App["Streamlit App<br/>(認証・1日10回制限)"]
+    App -->|SQL生成・要約| Bedrock["Amazon Bedrock<br/>(Nova Lite)"]
+    App -->|SQL検証後実行| Athena["AWS Athena<br/>(100MB上限)"]
+    Athena -->|横断検索| S3[("S3 Data Lake<br/>気象 × 株価 Parquet")]
+
+    classDef user fill:#24292F,stroke:#fff,stroke-width:2px,color:#fff
+    classDef app fill:#FF4B4B,stroke:#232F3E,stroke-width:2px,color:#fff
+    classDef ai fill:#8C4FFF,stroke:#232F3E,stroke-width:2px,color:#fff
+    classDef analytics fill:#FF9900,stroke:#232F3E,stroke-width:2px,color:#fff
+    classDef storage fill:#3F8624,stroke:#232F3E,stroke-width:2px,color:#fff
+
+    class User user
+    class App app
+    class Bedrock ai
+    class Athena analytics
+    class S3 storage
+~~~
 
 1. **自然言語 → SQL 変換（Amazon Bedrock / Amazon Nova Lite）**:
    ユーザーの質問文と会話履歴から、Athena 用の `SELECT` 文を自動生成します。複数テーブルの `JOIN`（日付キーでの気象×株価結合）やパーティション絞り込みにも対応しています。
