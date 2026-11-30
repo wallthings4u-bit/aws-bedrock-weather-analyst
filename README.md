@@ -68,9 +68,10 @@ flowchart LR
 
 ```text
 aws-bedrock-weather-analyst/
-├── .github/workflows/ci.yml   # Terraform fmt / validate / tfsec 自動チェック
+├── .github/workflows/ci.yml   # Pytest / Ruff / Terraform / tfsec 自動チェック
 ├── app/
 │   ├── auth.py                # ログイン認証モジュール
+│   ├── rate_limiter.py        # ゲストアカウント利用回数制限モジュール
 │   └── streamlit_app.py       # チャットUI・生成SQL/取得データの可視化
 ├── src/
 │   ├── config.py              # 環境変数・AWS設定
@@ -79,11 +80,14 @@ aws-bedrock-weather-analyst/
 │   ├── bedrock_client.py      # Amazon Bedrock (Converse API) 連携
 │   ├── athena_client.py       # AWS Athena クエリ実行・結果整形
 │   └── handler.py             # メイン処理・Lambdaハンドラー兼CLIテスト
-└── terraform/
-    ├── provides.tf           # AWSプロバイダ・変数定義
-    ├── athena.tf              # 100MBスキャン制限付きAthenaワークグループ
-    ├── iam.tf                 # 最小権限IAMユーザー・ポリシー
-    └── outputs.tf             # 接続情報の出力定義
+├── terraform/
+│   ├── provides.tf            # AWSプロバイダ・変数定義
+│   ├── athena.tf              # 100MBスキャン制限付きAthenaワークグループ
+│   ├── iam.tf                 # 最小権限IAMユーザー・ポリシー
+│   └── outputs.tf             # 接続情報の出力定義
+├── tests/
+│   └── test_handler_and_prompts.py  # プロンプト・ガードレール・フォールバック回帰テスト
+└── requirements.txt           # Python依存パッケージ定義
 ```
 
 ## 🚀 ローカルでの起動方法
