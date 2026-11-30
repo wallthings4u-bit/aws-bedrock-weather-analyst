@@ -1,6 +1,7 @@
-#AIとのやり取り担当
+# AIとのやり取り担当
 from datetime import datetime, timezone, timedelta
 import json
+import re
 import boto3
 from config import AWS_REGION, MODEL_ID
 from prompts import build_system_prompt
@@ -46,6 +47,7 @@ def generate_sql(question: str, history: list[dict]) -> str:
     )
     return response["output"]["message"]["content"][0]["text"]
 
+
 def summarize_results(question: str, history: list[dict], records: list[dict]) -> str:
     """2回目のAI呼び出し：見つけたデータをもとに、チャットらしく短く日本語で答える"""
     history_text = format_history_text(history)
@@ -73,5 +75,7 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
             prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
             if not answer.startswith("本日の確定データ"):
                 answer = prefix + answer
+    else:
+        answer = re.sub(r"^本日の確定データはまだ反映されていないため、[^\n。]+。\s*", "", answer)
 
     return answer
