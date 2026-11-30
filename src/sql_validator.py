@@ -4,7 +4,7 @@ import re
 FORBIDDEN_KEYWORDS = {
     "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE",
     "TRUNCATE", "REPLACE", "MERGE", "GRANT", "REVOKE",
-    "MSCK", "UNLOAD", "CALL", "EXECUTE", "PREPARE", "DEALLOCATE"
+    "MSCK", "UNLOAD", "CALL", "EXECUTE", "PREPARE", "DEALLOCATE", "WITH"
 }
 
 
@@ -36,10 +36,15 @@ def validate_and_sanitize_sql(raw_sql: str) -> str:
     if ";" in no_comments:
         raise SQLValidationError("安全のため、複数の命令（セミコロン区切り）を一度に実行することは禁止されています。")
 
-    # 命令の最初が「SELECT」または「WITH」（どちらもデータを読むだけの命令）で始まっているか確認する
+    # 命令の最初が「SELECT」で始まっているか確認する
     first_token_match = re.match(r"^\s*([A-Za-z]+)", no_comments)
-    if not first_token_match or first_token_match.group(1).upper() not in ("SELECT", "WITH"):
+    if not first_token_match or first_token_match.group(1).upper() != "SELECT":
         raise SQLValidationError("安全のため、データを読み取る命令（SELECT）以外は実行できません。")
+
+    # シングルクォーテーション内の文字列を除いた部分に全角文字（日本語の解説文など）が含まれていたら弾く
+    without_literals = re.sub(r"'[^']*'", "", no_comments)
+    if re.search(r"[^\x00-\x7F]", without_literals):
+        raise SQLValidationError("検索文に不正な日本語や全角文字が含まれているためブロックしました。")
 
     # 文章の中に「禁止リストの危険な単語」が混ざっていないか、単語ごとに分解してチェックする
     tokens = set(re.findall(r"\b[A-Za-z_]+\b", no_comments.upper()))
