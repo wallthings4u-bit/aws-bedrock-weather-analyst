@@ -38,6 +38,28 @@ flowchart LR
 3. **待機コストゼロ・高額課金防止（FinOps）**:
    - 常時稼働のデータベースやベクトルDBを使わず、完全従量課金（Bedrock + Athena + Streamlit Community Cloud）で構成しています。
    - Athena Workgroup にスキャン上限（1クエリ最大 100MB）を設定し、意図しないフルスキャン課金を防止しています。
+4. **CI/CD パイプラインによる品質保証と自動デプロイ**:
+   - `main` ブランチへのプッシュをトリガーに、GitHub Actions（`.github/workflows/ci.yml`）で **Pytest による回帰テスト・Ruff による静的解析・Terraform Validate・tfsec セキュリティ検査** を自動実行します。
+   - 同時に Streamlit Community Cloud へ本番アプリが自動デプロイされます。
+
+### CI/CD の流れ（自動テスト・デプロイ）
+~~~mermaid
+flowchart LR
+    Dev["👨‍💻 開発者<br/>(git push main)"] -->|トリガー| GHA["GitHub Actions<br/>(ci.yml)"]
+    Dev -->|自動デプロイ| StCloud["Streamlit Cloud<br/>(本番アプリ更新)"]
+    GHA --> Pytest["Pytest & Ruff<br/>(回帰テスト・構文検査)"]
+    GHA --> TFCheck["Terraform Validate & tfsec<br/>(IaC検証・脆弱性検査)"]
+
+    classDef git fill:#24292F,stroke:#fff,stroke-width:2px,color:#fff
+    classDef gha fill:#2088FF,stroke:#232F3E,stroke-width:2px,color:#fff
+    classDef app fill:#FF4B4B,stroke:#232F3E,stroke-width:2px,color:#fff
+    classDef check fill:#3F8624,stroke:#232F3E,stroke-width:2px,color:#fff
+
+    class Dev git
+    class GHA gha
+    class StCloud app
+    class Pytest,TFCheck check
+~~~
 
 ## 📁 ディレクトリ構成
 
