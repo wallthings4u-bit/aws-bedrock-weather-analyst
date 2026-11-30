@@ -16,7 +16,7 @@ def build_system_prompt(today_str: str) -> str:
 - date (string): 日付（YYYY-MM-DD形式。例: '2026-11-29'）
 - city (string): 都市名（英語名で入っています。例: 'Tokyo', 'Osaka', 'Naha' など。日本語の都市名は英語に変換してください）
 - weather_code (bigint): 天気を表す番号
-- weather_desc (string): 天気の説明（英語。例: 'Clear sky', 'Rain' など）
+- weather_desc (string): 天気の説明（Open-Meteo APIの英語表現で格納されています。例: 'Clear sky', 'Mainly clear', 'Partly cloudy', 'Overcast', 'Fog', 'Light drizzle', 'Slight rain', 'Moderate rain', 'Heavy rain', 'Slight snow fall', 'Moderate snow fall' など。天気で絞り込む際は、日本語の「弱い〜」を 'weak' と訳さず、必ず 'Slight' または 'Light' を使い、`LOWER(weather_desc) LIKE '%slight snow%'` のように小文字比較・部分一致で検索してください）
 - temp_max (double): 最高気温（℃）
 - temp_min (double): 最低気温（℃）
 - precipitation_sum (double): 1日の降水量（mm）
@@ -45,7 +45,7 @@ def build_system_prompt(today_str: str) -> str:
 2. データを「読み取る（SELECT または WITH）」命令だけを作ってください。削除や書き換えは禁止です。
 3. テーブル名は必ずデータベース名を含めて `weather_pipeline_db.weather_daily` または `aws_stock_ticker_etl_dev_db.stock_quotes` と書いてください。
 4. 【コスト最適化】「昨日」「一昨日」「2026年11月28日」のように具体的な日付が指定された場合のみ、気象テーブル（weather_daily）にパーティションキー（year, month, day）を WHERE 句に入れてください。
-   ※重要：「最新（直近）」と聞かれた場合は、今日の日付（2026-11-30）で絞り込んではいけません（まだデータがない場合があるため）。日付の WHERE 条件はつけず、ORDER BY で新しい順に並べて LIMIT 1 で取得してください。
+   ※重要：「最新（直近）」と聞かれた場合は、今日の日付（{today_str}）で絞り込んではいけません（まだデータがない場合があるため）。日付の WHERE 条件はつけず、ORDER BY で新しい順に並べて LIMIT 1 で取得してください。
 5. 気象と株価の両方を同時に聞かれた場合は、気象テーブルの `date` と株価テーブルの `latest_trading_day` をキーにして `JOIN`（結合）してください。
    - 都市名が指定されていない場合の天気は、デフォルトで `w.city = 'Tokyo'` にしてください。
    - 「最新の株価と、その日の天気」と聞かれた場合の正しい SQL 例:
