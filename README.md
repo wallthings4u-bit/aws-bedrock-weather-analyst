@@ -2,7 +2,7 @@
 
 ## 🌐 公開デモ環境（ブラウザですぐに試せます）
 
-- **URL** https://analist.wallthings4u.online
+- **URL** [https://analist.wallthings4u.online](https://analyst.wallthings4u.online/)
 - **デモ用ログイン情報**: ユーザーID `guest` / パスワード `guest`（※公開環境保護のため1日10回までのクエリ制限を設けています）
 
 既存のサーバーレスデータレイク基盤（`aws-weather-etl` および `aws-stock-ticker-etl`）に蓄積された **気象データ** と **株価データ** を、自然言語（日本語）で横断分析できる Text-to-SQL AI アプリケーションです。
