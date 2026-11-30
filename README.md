@@ -28,12 +28,6 @@ flowchart LR
     class S3 storage
 ~~~
 
-1. **アクセス制御・レート制限**: Cloudflare と Streamlit を経由し、認証および1日10回のクエリ制限を実施。
-2. **自然言語 → SQL 変換**: Amazon Bedrock が質問から Athena 用の SQL 文を生成。
-3. **静的セキュリティ検証（Guardrail）**: 不正な入力をブロック。
-4. **データレイク横断検索**: AWS Athena により S3 上の気象データと株価データを検索。
-5. **回答生成**: 検索結果を Amazon Bedrock が日本語に要約して返却。
-
 ## 🏗️ アーキテクチャ概要
 1. **自然言語 → SQL 変換（Amazon Bedrock / Amazon Nova Lite）**:
    ユーザーの質問文と会話履歴から、Athena 用の `SELECT` 文を自動生成します。複数テーブルの `JOIN`（日付キーでの気象×株価結合）やパーティション絞り込みにも対応しています。
