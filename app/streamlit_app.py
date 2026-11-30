@@ -15,11 +15,13 @@ sys.path.append(CURRENT_DIR)
 sys.path.append(os.path.abspath(os.path.join(CURRENT_DIR, "..", "src")))
 
 from auth import check_login  # noqa: E402
-from handler import ask_weather_ai  # noqa: E402
-from sql_validator import SQLValidationError  # noqa: E402
 
 if not check_login():
     st.stop()
+
+from handler import ask_weather_ai  # noqa: E402
+from sql_validator import SQLValidationError  # noqa: E402
+
 
 # 画面の初期状態（会話履歴と画面表示用のリスト）を準備する
 if "chat_history" not in st.session_state:
