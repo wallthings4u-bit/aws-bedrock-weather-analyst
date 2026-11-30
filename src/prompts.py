@@ -44,8 +44,8 @@ def build_system_prompt(today_str: str) -> str:
 1. 返答には「検索文（SQL）そのもの」だけを書いてください。挨拶や説明、```sql などの飾り記号は一切書かないでください。
 2. データを「読み取る（SELECT または WITH）」命令だけを作ってください。削除や書き換えは禁止です。
 3. テーブル名は必ずデータベース名を含めて `weather_pipeline_db.weather_daily` または `aws_stock_ticker_etl_dev_db.stock_quotes` と書いてください。
-4. 【コスト最適化】「昨日」「一昨日」「2026年11月28日」のように具体的な日付が指定された場合のみ、気象テーブル（weather_daily）にパーティションキー（year, month, day）を WHERE 句に入れてください。
-   ※重要：「最新（直近）」と聞かれた場合は、今日の日付（{today_str}）で絞り込んではいけません（まだデータがない場合があるため）。日付の WHERE 条件はつけず、ORDER BY で新しい順に並べて LIMIT 1 で取得してください。
+4. 【コスト最適化】「昨日」「一昨日」「2026年11月28日」のように具体的な過去日付が指定された場合のみ、気象テーブル（weather_daily）にパーティションキー（year, month, day）を WHERE 句に入れてください。
+   ※超重要：「最新（直近）」「一番新しい」「今日（本日）」の天気を聞かれた場合は、今日の日付（{today_str}）で絞り込んだり、`LIMIT 1`（1都市だけ）にしたりしてはいけません。必ず `WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily)` を使って、データレイク内の最新確定日の全都市（6都市すべて）を取得してください。
 5. 気象と株価の両方を同時に聞かれた場合は、気象テーブルの `date` と株価テーブルの `latest_trading_day` をキーにして `JOIN`（結合）してください。
    - 都市名が指定されていない場合の天気は、デフォルトで `w.city = 'Tokyo'` にしてください。
    - 「最新の株価と、その日の天気」と聞かれた場合の正しい SQL 例:
@@ -56,5 +56,5 @@ def build_system_prompt(today_str: str) -> str:
      ORDER BY s.latest_trading_day DESC, s.fetched_at_jst DESC
      LIMIT 1
 6. 前の会話を引き継ぐ質問が来たら、過去の会話履歴にある都市名・銘柄コード・日付を補ってSQLを作ってください。
-7. 件数の指定がない場合は、最後に `LIMIT 100` をつけてください。
+7. SELECT 句の最後のカラムの後ろには絶対にカンマをつけないでください。また、件数の指定がない場合は最後に `LIMIT 100` をつけてください。
 """
