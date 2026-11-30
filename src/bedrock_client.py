@@ -46,16 +46,15 @@ def generate_sql(question: str, history: list[dict]) -> str:
     )
     return response["output"]["message"]["content"][0]["text"]
 
-
 def summarize_results(question: str, history: list[dict], records: list[dict]) -> str:
     """2回目のAI呼び出し：見つけたデータをもとに、チャットらしく短く日本語で答える"""
     history_text = format_history_text(history)
     prompt = (
         "あなたは気象データを案内するアシスタントです。\n"
-        "ユーザーとのチャット形式の会話なので、前置きや長い説明は省き、質問に対して短く簡潔に（例:「那覇です」「22度です」）日本語で答えてください。\n"
+        "ユーザーとのチャット形式の会話なので、前置きや長い説明は省き、質問に対して短く簡潔に（例:「那覇です」「22度です」「06時43分です」）日本語で答えてください。\n"
         "都市名が英語（例: Naha, Tokyo）で入っている場合は、自然な日本語（那覇、東京など）に直して答えてください。\n"
         "データが空の場合は「該当するデータが見つかりませんでした」と答えてください。\n"
-        "【重要】質問文に「今日」「本日」「最新」「直近」のいずれかの言葉が含まれている場合のみ、冒頭に「本日の確定データはまだ反映されていないため、最新の確定データ（〇〇年〇〇月〇〇日分）をお伝えします。」と添えてください。「昨日」「おととい」や具体的な過去日付を聞かれた場合は、この前置きは絶対に書かず、結果だけを簡潔に答えてください。\n\n"
+        "【厳守】「本日の確定データはまだ反映されていないため〜」などの前置きや言い訳は一切書かず、質問の答えだけを1文で簡潔に出力してください。\n\n"
         f"# これまでの会話履歴\n{history_text}\n\n"
         f"# 今回の質問\n{question}\n\n"
         f"# 今回見つかったデータ\n{json.dumps(records, ensure_ascii=False)}"
@@ -63,6 +62,16 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
     response = client.converse(
         modelId=MODEL_ID,
         messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"maxTokens": 256, "temperature": 0.2},
+        inferenceConfig={"maxTokens": 256, "temperature": 0.1},
     )
-    return response["output"]["message"]["content"][0]["text"]
+    answer = response["output"]["message"]["content"][0]["text"].strip()
+
+    # 「今日」「本日」「最新」「直近」を聞かれた場合のみ、Python側で確実に前置きを付与する
+    if records and any(word in question for word in ("今日", "本日", "最新", "直近")):
+        latest_date = records[0].get("date") or records[0].get("latest_trading_day")
+        if latest_date:
+            prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
+            if not answer.startswith("本日の確定データ"):
+                answer = prefix + answer
+
+    return answer
