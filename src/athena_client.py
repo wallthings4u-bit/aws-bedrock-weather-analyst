@@ -9,17 +9,21 @@ client = boto3.client("athena", region_name=AWS_REGION)
 
 def execute_query(sql: str, timeout_sec: int = 30) -> list[dict]:
     """安全チェック済みの検索文をAthenaに送り、実際の気象データを取り出す"""
-    start_res = client.start_query_execution(
-        QueryString=sql,
-        QueryExecutionContext={"Database": ATHENA_DATABASE},
-        WorkGroup=ATHENA_WORKGROUP,
-        ResultConfiguration={"OutputLocation": ATHENA_OUTPUT_LOCATION},
-    )
+    try:
+        start_res = client.start_query_execution(
+            QueryString=sql,
+            QueryExecutionContext={"Database": ATHENA_DATABASE},
+            WorkGroup=ATHENA_WORKGROUP,
+            ResultConfiguration={"OutputLocation": ATHENA_OUTPUT_LOCATION},
+        )
+    except Exception as e:
+        raise RuntimeError(f"Athenaクエリ受付エラー: {e} | 実行SQL: [{sql}]") from e
+
     query_execution_id = start_res["QueryExecutionId"]
 
-    # 検索が終わるまで 0.5秒おきに様子を見に行く（最大30秒待つ）
+    # 検索が終わるまで 0.3秒おきに様子を見に行く（最大30秒待つ）
     elapsed = 0.0
-    interval = 0.5
+    interval = 0.3
     while elapsed < timeout_sec:
         status_res = client.get_query_execution(QueryExecutionId=query_execution_id)
         state = status_res["QueryExecution"]["Status"]["State"]
@@ -28,7 +32,7 @@ def execute_query(sql: str, timeout_sec: int = 30) -> list[dict]:
             break
         if state in ("FAILED", "CANCELLED"):
             reason = status_res["QueryExecution"]["Status"].get("StateChangeReason", "原因不明のエラー")
-            raise RuntimeError(f"データ検索が失敗しました ({state}): {reason}")
+            raise RuntimeError(f"データ検索が失敗しました ({state}): {reason} | 実行SQL: [{sql}]")
 
         time.sleep(interval)
         elapsed += interval
