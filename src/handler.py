@@ -1,4 +1,3 @@
-# 全体の流れをつなぐメインファイル
 import json
 from athena_client import execute_query
 from bedrock_client import generate_sql, get_jst_today, summarize_results
@@ -6,7 +5,6 @@ from sql_validator import validate_and_sanitize_sql, SQLValidationError
 
 
 def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
-    """1回分の質問を処理し、答えと更新後の会話履歴を返す"""
     if history is None:
         history = []
 
@@ -14,7 +12,6 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
     safe_sql = validate_and_sanitize_sql(raw_sql)
     records = execute_query(safe_sql)
 
-    # 今日の日付（当日確定前）で検索して0件だった場合は、最新確定日の全都市データへフォールバック
     today_str = get_jst_today()
     if not records and "weather_daily" in safe_sql and today_str in safe_sql:
         fallback_sql = (
