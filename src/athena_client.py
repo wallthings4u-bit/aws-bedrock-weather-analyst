@@ -46,7 +46,7 @@ def execute_query(sql: str, timeout_sec: int = 30) -> list[dict]:
     if len(rows) <= 1:
         return []
 
-    headers = [col.get("VarCharValue", "") for col in rows[0]["Data"]]
+    headers = [col.get("VarCharValue", "") for col in rows[0]["Data"]]    
     records = []
     for row in rows[1:]:
         values = [col.get("VarCharValue", None) for col in row["Data"]]
