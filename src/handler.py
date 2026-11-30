@@ -1,7 +1,7 @@
 # 全体の流れをつなぐメインファイル
 import json
 from athena_client import execute_query
-from bedrock_client import generate_sql, summarize_results
+from bedrock_client import generate_sql, get_jst_today, summarize_results
 from sql_validator import validate_and_sanitize_sql, SQLValidationError
 
 
@@ -13,6 +13,20 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
     raw_sql = generate_sql(question, history)
     safe_sql = validate_and_sanitize_sql(raw_sql)
     records = execute_query(safe_sql)
+
+    # 日次バッチETLの仕様上、今日の日付（当日確定前）で検索して0件だった場合は
+    # 自動的にデータレイク内の最新確定日（MAX(date)）へフォールバック検索する
+    today_str = get_jst_today()
+    if not records and "weather_daily" in safe_sql and today_str in safe_sql:
+        fallback_sql = (
+            "SELECT date, city, weather_desc, temp_max, temp_min, precipitation_sum, humidity_mean "
+            "FROM weather_pipeline_db.weather_daily "
+            "WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily) "
+            "LIMIT 100"
+        )
+        safe_sql = validate_and_sanitize_sql(fallback_sql)
+        records = execute_query(safe_sql)
+
     answer = summarize_results(question, history, records)
 
     new_history = history + [
