@@ -30,7 +30,7 @@ aws-bedrock-weather-analyst/
 │   ├── athena_client.py       # AWS Athena クエリ実行・結果整形
 │   └── handler.py             # メイン処理・Lambdaハンドラー兼CLIテスト
 └── terraform/
-    ├── providers.tf           # AWSプロバイダ・変数定義
+    ├── provides.tf           # AWSプロバイダ・変数定義
     ├── athena.tf              # 100MBスキャン制限付きAthenaワークグループ
     ├── iam.tf                 # 最小権限IAMユーザー・ポリシー
     └── outputs.tf             # 接続情報の出力定義
