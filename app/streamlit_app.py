@@ -1,21 +1,22 @@
 import os
 import sys
 import streamlit as st
-from auth import check_login
 
-# 親フォルダにある src/ のプログラム（handler.py など）を読み込めるようにする設定
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
-
-from handler import ask_weather_ai  # noqa: E402
-from sql_validator import SQLValidationError  # noqa: E402
-
-# ブラウザのタブタイトル
+# ブラウザのタブタイトル（必ず最初のStreamlitコマンドとして実行する）
 st.set_page_config(
-    
     page_title="気象 × 株価 AI アナリスト",
     page_icon="📊",
     layout="centered",
 )
+
+# app/ と src/ の両方をパスに追加して、どこから実行されても確実に読み込めるようにする
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(CURRENT_DIR)
+sys.path.append(os.path.abspath(os.path.join(CURRENT_DIR, "..", "src")))
+
+from auth import check_login  # noqa: E402
+from handler import ask_weather_ai  # noqa: E402
+from sql_validator import SQLValidationError  # noqa: E402
 
 if not check_login():
     st.stop()
