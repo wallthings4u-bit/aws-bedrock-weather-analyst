@@ -45,8 +45,10 @@ flowchart LR
 ### CI/CD の流れ（自動テスト・デプロイ）
 ~~~mermaid
 flowchart LR
-    Dev["👨‍💻 開発者<br/>(git push main)"] -->|トリガー| GHA["GitHub Actions<br/>(ci.yml)"]
-    Dev -->|自動デプロイ| StCloud["Streamlit Cloud<br/>(本番アプリ更新)"]
+    flowchart LR
+    Dev["👨‍💻 開発者<br/>(git push main)"] --> Repo["GitHub リポジトリ<br/>(main ブランチ)"]
+    Repo -->|CI: 自動テスト| GHA["GitHub Actions<br/>(ci.yml)"]
+    Repo -->|CD: 自動デプロイ| StCloud["Streamlit Cloud<br/>(本番アプリ更新)"]
     GHA --> Pytest["Pytest & Ruff<br/>(回帰テスト・構文検査)"]
     GHA --> TFCheck["Terraform Validate & tfsec<br/>(IaC検証・脆弱性検査)"]
 
