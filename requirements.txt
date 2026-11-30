@@ -1,6 +1,5 @@
-# Web UIフレームワーク
-streamlit>=1.38.0
+# Web UIフレームワーク（描画安定版を指定）
+streamlit==1.41.1
 
 # AWS SDK（Bedrock / Athena操作用）
 boto3>=1.35.0
-
