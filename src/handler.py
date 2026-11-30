@@ -1,7 +1,8 @@
-#全体の流れをつなぐメインファイル
+# 全体の流れをつなぐメインファイル（Athenaデータレイク × リアルタイムAPIのハイブリッド構成）
 import json
 from athena_client import execute_query
 from bedrock_client import generate_sql, summarize_results
+from realtime_weather import fetch_today_weather_all_cities, is_realtime_weather_query
 from sql_validator import validate_and_sanitize_sql, SQLValidationError
 
 
@@ -10,17 +11,27 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
     if history is None:
         history = []
 
-    # 1. AIに検索文を作らせる -> 2. 安全チェック -> 3. データ検索 -> 4. 日本語で回答作成
-    raw_sql = generate_sql(question, history)
-    safe_sql = validate_and_sanitize_sql(raw_sql)
-    records = execute_query(safe_sql)
+    # 質問の意図に応じて「リアルタイムAPI」と「データレイク（Athena）」を自動振り分け
+    if is_realtime_weather_query(question):
+        records = fetch_today_weather_all_cities()
+        executed_query_info = (
+            "-- [Hybrid Routing] 本日のリアルタイム気象データ取得\n"
+            "-- Source: Open-Meteo Forecast API (https://open-meteo.com)"
+        )
+    else:
+        # 1. AIに検索文を作らせる -> 2. 安全チェック -> 3. Athenaでデータ検索
+        raw_sql = generate_sql(question, history)
+        executed_query_info = validate_and_sanitize_sql(raw_sql)
+        records = execute_query(executed_query_info)
+
+    # 4. 取得結果を踏まえて日本語で分かりやすく回答を作成
     answer = summarize_results(question, history, records)
 
     # 今回のやり取りを履歴に追加する
     new_history = history + [
         {
             "question": question,
-            "sql": safe_sql,
+            "sql": executed_query_info,
             "data": records,
             "answer": answer,
         }
@@ -28,7 +39,7 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
 
     return {
         "question": question,
-        "generated_sql": safe_sql,
+        "generated_sql": executed_query_info,
         "row_count": len(records),
         "data": records,
         "answer": answer,
@@ -62,7 +73,6 @@ def lambda_handler(event, context):
 
 
 if __name__ == "__main__":
-    # ターミナルでそのまま会話テストをするための動き
     print("=== 気象データ AI チャット（終了するには exit と入力） ===")
     chat_history = []
     while True:
@@ -76,6 +86,6 @@ if __name__ == "__main__":
             res = ask_weather_ai(user_q, chat_history)
             chat_history = res["history"]
             print(f"A: {res['answer']}")
-            print(f"   (裏で動いたSQL: {res['generated_sql']})")
+            print(f"   (裏で動いた処理: {res['generated_sql']})")
         except Exception as err:
             print(f"エラー: {err}")
