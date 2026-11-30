@@ -21,7 +21,7 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
         fallback_sql = (
             "SELECT date, city, weather_desc, temp_max, temp_min, precipitation_sum, humidity_mean "
             "FROM weather_pipeline_db.weather_daily "
-            "WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily) "
+            "WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily WHERE weather_desc IS NOT NULL AND weather_desc <> '') "
             "LIMIT 100"
         )
         safe_sql = validate_and_sanitize_sql(fallback_sql)
