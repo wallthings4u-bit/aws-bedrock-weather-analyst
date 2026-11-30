@@ -50,7 +50,7 @@ def build_system_prompt(today_str: str) -> str:
 1. 返答には「SELECT で始まる検索文（SQL）そのもの」だけを書いてください。挨拶、解説、謝罪文、```sql などの飾り記号は一切書かないでください。
 2. 必ず `SELECT` で始まる単一のクエリのみを作ってください。`WITH` 句（CTE）や、削除・書き換え命令（DELETE, DROP, UPDATE, INSERT 等）は禁止です。
 3. テーブル名は必ずデータベース名を含めて `weather_pipeline_db.weather_daily` または `aws_stock_ticker_etl_dev_db.stock_quotes` と書いてください。
-4. 【コスト最適化】「昨日」「一昨日」「2026年11月28日」のように具体的な過去日付が指定された場合のみ、気象テーブル（weather_daily）にパーティションキー（year, month, day）を WHERE 句に入れてください。
+4. 【コスト最適化・日付計算ルール】「昨日」「一昨日」「2026年11月28日」のように具体的な過去日付が指定された場合、MySQL用の `date_sub` や `DATEDIFF` などのSQL関数は絶対に使わず、今日の日付（{today_str}）から自分で計算した具体的な日付文字列（例: '2026-11-28'）を使って、気象テーブル（weather_daily）のパーティションキー（year, month, day）を WHERE 句に入れてください。
    - 「おとといの松山の天気・最高気温」の正しい SQL 例（今日が 2026-11-30 の場合）:
      SELECT date, city, weather_desc, temp_max, temp_min FROM weather_pipeline_db.weather_daily WHERE city = 'Matsuyama' AND year = '2026' AND month = '11' AND day = '28' LIMIT 100
    ※超重要：「最新（直近）」「一番新しい」「今日（本日）」の天気を聞かれた場合は、今日の日付（{today_str}）で絞り込んだり、`LIMIT 1`（1都市だけ）にしたりしてはいけません。必ず `WHERE date = (SELECT MAX(date) FROM weather_pipeline_db.weather_daily)` を使って、データレイク内の最新確定日の全都市（6都市すべて）を取得してください。
