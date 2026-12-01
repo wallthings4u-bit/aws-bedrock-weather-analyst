@@ -1,5 +1,6 @@
 name: CI Pipeline
 
+#起動条件　ブランチ名:mainでpushしたときに起動 
 on:
   push:
     branches: [main]
@@ -7,31 +8,48 @@ on:
     branches: [main]
 
 jobs:
+  #testとlintの同時並列実行
   test-and-lint:
     name: Pytest & Ruff Lint
+    #Githubが用意する使い捨ての仮想サーバで処理を実行
+    #実行する仮想PCのOS指定
     runs-on: ubuntu-latest
+
+    #作業の順番リスト
     steps:
       - name: Checkout repository
+        #GitHub リポジトリの最新ソースコードを、仮想サーバー内にダウンロード
         uses: actions/checkout@v4
 
       - name: Set up Python
+        #仮想サーバーに Python 3.12 をインストール
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
+        #requirements.txtにあるライブラリとpytest ruffをインストール
+        #pytest:テスト実施
+        #ruff:文法チェック
+
+        #Linuxコマンドの直接実行
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest ruff
 
       - name: Run Ruff Lint
+        # 全ファイル（.）を対象に、Python の文法エラーや
+        #バグの元（E: スタイルエラー、F: 論理エラー・未使用変数など）をチェック
+        #--ignore E501:例外設定→1行の長さが80文字を超えてもエラーにしない
         run: ruff check . --select E,F --ignore E501
 
       - name: Run Pytest
+        # tests/ 配下の自動テストをすべて実行
         run: pytest -v
 
+  #Terraform インフラの構文・セキュリティ検査
   terraform-check:
     name: Terraform Validate & tfsec
     runs-on: ubuntu-latest
@@ -40,21 +58,32 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Terraform
+        #Terraform を仮想サーバーにインストール
         uses: hashicorp/setup-terraform@v3
 
       - name: Terraform Format Check
         working-directory: ./terraform
+        #インデントやスペースの書き方が公式ルールに沿っているかチェック
         run: terraform fmt -check -recursive || true
 
       - name: Terraform Init & Validate
         working-directory: ./terraform
         run: |
+          #AWSへの実際の接続を行わずに、ローカルの構文検証に必要なプラグインだけを初期化
           terraform init -backend=false
+          #.tf ファイルの変数名・リソース名・カッコの閉じ忘れなどの構文エラーがないかチェック
           terraform validate
 
       - name: Run tfsec security scan
+        #Terraform の設定内容にセキュリティ上の弱点（IAM 権限の過剰付与や公開設定など）がないかスキャン
         uses: aquasecurity/tfsec-action@v1.0.3
+        
+        #部品（uses）へのオプション設定
         with:
+          #コマンドを実行するフォルダ移動
           working_directory: terraform
+          #警告）が見つかった場合でも強制失敗にしない
           soft_fail: true
+          #GitHub API を使って tfsec のバイナリをダウンロードしたり結果を出力したりするための認証トークン
+          # secrest:秘密情報（パスワード・トークン）の参照
           github_token: ${{ secrets.GITHUB_TOKEN }}
