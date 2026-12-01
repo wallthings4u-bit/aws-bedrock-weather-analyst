@@ -14,7 +14,8 @@ def get_jst_today() -> str:
     """日本時間の「今日の日付（YYYY-MM-DD）」を返す"""
     jst = timezone(timedelta(hours=9))
     return datetime.now(jst).strftime("%Y-%m-%d")
-PREFIX_PATTERN = r"^本日の確定データはまだ反映されていないため、[^\n。]+。\s*"
+
+PREFIX_PATTERN = r"本日の確定データはまだ反映されていないため、[^。]+。\s*"
 
 
 def format_history_text(history: list[dict]) -> str:
@@ -34,6 +35,23 @@ def format_history_text(history: list[dict]) -> str:
         lines.append(f"A: {clean_answer}")
     return "\n".join(lines)
 
+def inject_partition_filters(sql: str) -> str:
+    """date = 'YYYY-MM-DD' を検知したら、パーティションキー(year, month, day)を自動付与してAthenaを高速化する"""
+    # すでに year = '...' が含まれている場合は何もしない
+    if re.search(r"\byear\s*=", sql, re.IGNORECASE):
+        return sql
+
+    # 単一テーブル検索で date = 'YYYY-MM-DD' がある場合（JOINなしの場合に安全に付与）
+    if "join" not in sql.lower():
+        pattern = r"\bdate\s*=\s*'(\d{4})-(\d{2})-(\d{2})'"
+        match = re.search(pattern, sql, re.IGNORECASE)
+        if match:
+            y, m, d = match.groups()
+            replacement = f"date = '{y}-{m}-{d}' AND year = '{y}' AND month = '{m}' AND day = '{d}'"
+            sql = re.sub(pattern, replacement, sql, count=1, flags=re.IGNORECASE)
+
+    return sql
+
 def generate_sql(question: str, history: list[dict]) -> str:
     """1回目のAI呼び出し：質問と会話履歴から、データ検索文（SQL）を作る"""
     system_prompt = build_system_prompt(get_jst_today())
@@ -46,18 +64,19 @@ def generate_sql(question: str, history: list[dict]) -> str:
         messages=[{"role": "user", "content": [{"text": user_message}]}],
         inferenceConfig={"maxTokens": 512, "temperature": 0.0},
     )
-    return response["output"]["message"]["content"][0]["text"]
-
+    raw_sql = response["output"]["message"]["content"][0]["text"]
+    return inject_partition_filters(raw_sql)
 
 def summarize_results(question: str, history: list[dict], records: list[dict]) -> str:
     """2回目のAI呼び出し：見つけたデータをもとに、チャットらしく短く日本語で答える"""
     history_text = format_history_text(history)
     prompt = (
         "あなたは気象データを案内するアシスタントです。\n"
-        "ユーザーとのチャット形式の会話なので、前置きや長い説明は省き、質問に対して短く簡潔に（例:「那覇です」「22度です」「06時43分です」）日本語で答えてください。\n"
-        "都市名が英語（例: Naha, Tokyo）で入っている場合は、自然な日本語（那覇、東京など）に直して答えてください。\n"
-        "データが空の場合は「該当するデータが見つかりませんでした」と答えてください。\n"
-        "【厳守】「本日の確定データはまだ反映されていないため〜」などの前置きや言い訳は一切書かず、質問の答えだけを1文で簡潔に出力してください。\n\n"
+        "ユーザーとのチャット形式の会話なので、前置きや長い説明は省き、質問に対して短く簡潔に日本語で答えてください。\n"
+        "・都市名が英語（例: Naha, Tokyo, Matsuyama）の場合は自然な日本語（那覇、東京、松山など）に直してください。\n"
+        "・「昨日」「一昨日」などの日付に関する質問の場合は、「昨日(11/30)の松山の日の出時間は06時54分です。」のように具体的な月日（M/D）をカッコ書きで添えて1文で答えてください。\n"
+        "・データが空の場合は「該当するデータが見つかりませんでした」と答えてください。\n"
+        "【厳守】「本日の確定データはまだ反映されていないため〜」などの前置きや言い訳は絶対に書かないでください。\n\n"
         f"# これまでの会話履歴\n{history_text}\n\n"
         f"# 今回の質問\n{question}\n\n"
         f"# 今回見つかったデータ\n{json.dumps(records, ensure_ascii=False)}"
@@ -69,14 +88,16 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
     )
     answer = response["output"]["message"]["content"][0]["text"].strip()
 
+    # 万が一前置き文が混入した場合は場所を問わず強制削除する
+    answer = re.sub(PREFIX_PATTERN, "", answer).strip()
+
     # 「今日」「本日」「最新」「直近」を聞かれた場合のみ、Python側で確実に前置きを付与する
     if records and any(word in question for word in ("今日", "本日", "最新", "直近")):
         latest_date = records.get("date") or records.get("latest_trading_day")
         if latest_date:
             prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
-            if not answer.startswith("本日の確定データ"):
-                answer = prefix + answer
-    else:
-        answer = re.sub(PREFIX_PATTERN, "", answer)
+            answer = prefix + answer
 
     return answer
+
+
