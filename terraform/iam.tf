@@ -1,4 +1,4 @@
-#Streamlit 専用の最小権限 IAM ユーザー＆ポリシー
+# Streamlit 専用の最小権限 IAM ユーザー＆ポリシー
 
 # Streamlit Community Cloud から AWS に接続するための専用IAMユーザー（最小権限）
 resource "aws_iam_user" "streamlit_app_user" {
@@ -22,7 +22,8 @@ resource "aws_iam_user_policy" "streamlit_least_privilege" {
         Sid    = "AllowBedrockConverse"
         Effect = "Allow"
         Action = [
-          "bedrock:InvokeModel"
+          "bedrock:InvokeModel",
+          "bedrock:InvokeModelWithResponseStream"
         ]
         # Amazon Nova Lite（東京・APAC推論プロファイル）の呼び出しのみ許可
         Resource = "*"
