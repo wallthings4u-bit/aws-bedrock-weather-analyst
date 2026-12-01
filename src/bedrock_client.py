@@ -103,3 +103,39 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
 
     return answer
 
+def summarize_results_stream(question: str, history: list[dict], records: list[dict]):
+    """2回目のAI呼び出し（ストリーミング版）：見つけたデータをもとに、リアルタイムに日本語を返す"""
+    history_text = format_history_text(history)
+    prompt = (
+        "あなたは気象データを案内するアシスタントです。\n"
+        "ユーザーとのチャット形式の会話なので、前置きや長い説明は省き、質問に対して短く簡潔に日本語で答えてください。\n"
+        "・都市名が英語（例: Naha, Tokyo, Matsuyama）の場合は自然な日本語（那覇、東京、松山など）に直してください。\n"
+        "・「昨日」「一昨日」などの日付に関する質問の場合は、「昨日(11/30)の松山の日の出時間は06時54分です。」のように具体的な月日（M/D）をカッコ書きで添えて1文で答えてください。\n"
+        "・データが空の場合は「該当するデータが見つかりませんでした」と答えてください。\n"
+        "【厳守】「本日の確定データはまだ反映されていないため〜」などの前置きや言い訳は絶対に書かないでください。\n\n"
+        f"# これまでの会話履歴\n{history_text}\n\n"
+        f"# 今回の質問\n{question}\n\n"
+        f"# 今回見つかったデータ\n{json.dumps(records, ensure_ascii=False)}"
+    )
+
+    if any(word in question for word in ("今日", "本日", "最新", "直近")):
+        if records:
+            latest_date = records[0].get("date") or records[0].get("latest_trading_day")
+            if latest_date:
+                yield f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n\n"
+        else:
+            yield "本日の確定データはまだ反映されていません。「最新の天気は？」と聞いていただければ、直近の確定データをお伝えできます。"
+            return
+
+    response = client.converse_stream(
+        modelId=MODEL_ID,
+        messages=[{"role": "user", "content": [{"text": prompt}]}],
+        inferenceConfig={"maxTokens": 256, "temperature": 0.1},
+    )
+
+    for event in response.get("stream", []):
+        if "contentBlockDelta" in event:
+            delta_text = event["contentBlockDelta"]["delta"].get("text", "")
+            if delta_text:
+                yield delta_text
+

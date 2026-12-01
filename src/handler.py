@@ -1,10 +1,16 @@
 import json
 from athena_client import execute_query
-from bedrock_client import generate_sql, get_jst_today, summarize_results
+from bedrock_client import (
+    generate_sql,
+    get_jst_today,
+    summarize_results,
+    summarize_results_stream,
+)
 from sql_validator import validate_and_sanitize_sql, SQLValidationError
 
 
-def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
+def fetch_weather_data(question: str, history: list[dict] = None) -> tuple[str, list[dict]]:
+    """SQL生成・検証・Athena検索（および当日データ空時のフォールバック再検索）を実行する"""
     if history is None:
         history = []
 
@@ -23,6 +29,14 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
         safe_sql = validate_and_sanitize_sql(fallback_sql)
         records = execute_query(safe_sql)
 
+    return safe_sql, records
+
+
+def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
+    if history is None:
+        history = []
+
+    safe_sql, records = fetch_weather_data(question, history)
     answer = summarize_results(question, history, records)
 
     new_history = history + [
@@ -42,6 +56,11 @@ def ask_weather_ai(question: str, history: list[dict] = None) -> dict:
         "answer": answer,
         "history": new_history,
     }
+
+
+def stream_weather_answer(question: str, history: list[dict], records: list[dict]):
+    """ストリーミングで回答を生成するジェネレータ"""
+    return summarize_results_stream(question, history, records)
 
 
 def lambda_handler(event, context):

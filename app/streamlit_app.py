@@ -23,7 +23,7 @@ from rate_limiter import (  # noqa: E402
 if not check_login():
     st.stop()
 
-from handler import ask_weather_ai  # noqa: E402
+from handler import fetch_weather_data, stream_weather_answer  # noqa: E402
 from sql_validator import SQLValidationError  # noqa: E402
 
 current_user = st.session_state.get("current_user", "guest")
@@ -94,37 +94,45 @@ if prompt:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("AIがSQLを作成してAthenaで検索中..."):
-            try:
-                result = ask_weather_ai(prompt, st.session_state.chat_history)
-                answer = result["answer"]
-                sql = result["generated_sql"]
-                data = result["data"]
 
-                record_query_usage(current_user)
-                st.session_state.chat_history = result["history"]
+        try:
+            with st.spinner("AIがSQLを作成してAthenaで検索中..."):
+                sql, data = fetch_weather_data(prompt, st.session_state.chat_history)
 
-                st.markdown(answer)
-                with st.expander("🔍 裏で実行されたSQLと取得データを見る"):
-                    st.code(sql, language="sql")
-                    if data:
-                        st.dataframe(data, use_container_width=True)
+            answer = st.write_stream(
+                stream_weather_answer(prompt, st.session_state.chat_history, data)
+            )
 
-                st.session_state.messages.append(
-                    {
-                        "role": "assistant",
-                        "content": answer,
-                        "sql": sql,
-                        "data": data,
-                    }
-                )
-                st.rerun()
+            record_query_usage(current_user)
+            st.session_state.chat_history = st.session_state.chat_history + [
+                {
+                    "question": prompt,
+                    "sql": sql,
+                    "data": data,
+                    "answer": answer,
+                }
+            ]
 
-            except SQLValidationError as e:
-                error_msg = f"🛡️ セキュリティブロック: {str(e)}"
-                st.error(error_msg)
-                st.session_state.messages.append({"role": "assistant", "content": error_msg})
-            except Exception as e:
-                error_msg = f"⚠️ エラーが発生しました: {str(e)}"
-                st.error(error_msg)
-                st.session_state.messages.append({"role": "assistant", "content": error_msg})
+            with st.expander("🔍 裏で実行されたSQLと取得データを見る"):
+                st.code(sql, language="sql")
+                if data:
+                    st.dataframe(data, use_container_width=True)
+
+            st.session_state.messages.append(
+                {
+                    "role": "assistant",
+                    "content": answer,
+                    "sql": sql,
+                    "data": data,
+                }
+            )
+            st.rerun()
+
+        except SQLValidationError as e:
+            error_msg = f"🛡️ セキュリティブロック: {str(e)}"
+            st.error(error_msg)
+            st.session_state.messages.append({"role": "assistant", "content": error_msg})
+        except Exception as e:
+            error_msg = f"⚠️ エラーが発生しました: {str(e)}"
+            st.error(error_msg)
+            st.session_state.messages.append({"role": "assistant", "content": error_msg})
