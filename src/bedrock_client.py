@@ -14,6 +14,7 @@ def get_jst_today() -> str:
     """日本時間の「今日の日付（YYYY-MM-DD）」を返す"""
     jst = timezone(timedelta(hours=9))
     return datetime.now(jst).strftime("%Y-%m-%d")
+PREFIX_PATTERN = r"^本日の確定データはまだ反映されていないため、[^\n。]+。\s*"
 
 
 def format_history_text(history: list[dict]) -> str:
@@ -29,9 +30,9 @@ def format_history_text(history: list[dict]) -> str:
             lines.append(f"  [実行したSQL]: {turn['sql']}")
         if turn.get("data") is not None:
             lines.append(f"  [取得データ]: {json.dumps(turn['data'], ensure_ascii=False)}")
-        lines.append(f"A: {turn.get('answer', '')}")
+        clean_answer = re.sub(PREFIX_PATTERN, "", turn.get("answer", ""))
+        lines.append(f"A: {clean_answer}")
     return "\n".join(lines)
-
 
 def generate_sql(question: str, history: list[dict]) -> str:
     """1回目のAI呼び出し：質問と会話履歴から、データ検索文（SQL）を作る"""
@@ -70,12 +71,12 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
 
     # 「今日」「本日」「最新」「直近」を聞かれた場合のみ、Python側で確実に前置きを付与する
     if records and any(word in question for word in ("今日", "本日", "最新", "直近")):
-        latest_date = records[0].get("date") or records[0].get("latest_trading_day")
+        latest_date = records.get("date") or records.get("latest_trading_day")
         if latest_date:
             prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
             if not answer.startswith("本日の確定データ"):
                 answer = prefix + answer
     else:
-        answer = re.sub(r"^本日の確定データはまだ反映されていないため、[^\n。]+。\s*", "", answer)
+        answer = re.sub(PREFIX_PATTERN, "", answer)
 
     return answer
