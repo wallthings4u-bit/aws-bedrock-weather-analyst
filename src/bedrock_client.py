@@ -92,12 +92,14 @@ def summarize_results(question: str, history: list[dict], records: list[dict]) -
     answer = re.sub(PREFIX_PATTERN, "", answer).strip()
 
     # 「今日」「本日」「最新」「直近」を聞かれた場合のみ、Python側で確実に前置きを付与する
-    if records and any(word in question for word in ("今日", "本日", "最新", "直近")):
-        latest_date = records.get("date") or records.get("latest_trading_day")
-        if latest_date:
-            prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
-            answer = prefix + answer
+    if any(word in question for word in ("今日", "本日", "最新", "直近")):
+        if records:
+            latest_date = records[0].get("date") or records[0].get("latest_trading_day")
+            if latest_date:
+                prefix = f"本日の確定データはまだ反映されていないため、最新の確定データ（{latest_date}分）をお伝えします。\n"
+                answer = prefix + answer
+        else:
+            answer = "本日の確定データはまだ反映されていません。「最新の天気は？」と聞いていただければ、直近の確定データをお伝えできます。"
 
     return answer
-
 
